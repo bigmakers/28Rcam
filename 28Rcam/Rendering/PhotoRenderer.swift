@@ -11,6 +11,7 @@ struct CaptureOptions {
     var intensity: Double
     var coolness: Double = 0
     var monochrome: Bool = false
+    var commentFont: CommentFont = .minchoEditorial
     var location: CLLocation?
     var placeName: String
     var date: Date
@@ -162,13 +163,21 @@ final class PhotoRenderer {
                 let lines = options.comment.split(separator: "\n", omittingEmptySubsequences: false).prefix(10)
                 let n = max(1, lines.count)
                 let t = CGFloat(n - 1) / 9.0
-                // 雑誌風の明朝(セリフ)体。和文はヒラギノ明朝/欧文は New York 系。
+                // 設定で選んだ雑誌風書体 + 字間。
                 let cSize = (44 - t * 22) * u
-                let baseFont = UIFont.systemFont(ofSize: cSize, weight: .semibold)
-                let commentFont = baseFont.fontDescriptor.withDesign(.serif)
-                    .map { UIFont(descriptor: $0, size: cSize) } ?? baseFont
+                let style = options.commentFont
+                let commentFont = style.uiFont(size: cSize)
+                let kern = style.trackingRatio * cSize
                 for line in lines {
-                    draw(String(line), font: commentFont, color: .white)
+                    let attrs: [NSAttributedString.Key: Any] = [
+                        .font: commentFont,
+                        .foregroundColor: UIColor.white,
+                        .shadow: shadow,
+                        .kern: kern,
+                    ]
+                    let a = NSAttributedString(string: String(line), attributes: attrs)
+                    a.draw(at: CGPoint(x: pad, y: y))
+                    y += a.size().height + 8 * u
                 }
             }
         }

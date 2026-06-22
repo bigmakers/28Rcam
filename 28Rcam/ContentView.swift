@@ -58,6 +58,9 @@ struct ContentView: View {
     @State private var commentText = ""
     /// コメント入力のフォーカス(キーボード表示制御)
     @FocusState private var commentFocused: Bool
+    /// コメント書体(雑誌風)。表示設定と同一キーで同期。
+    @AppStorage("commentFont") private var commentFontRaw = CommentFont.minchoEditorial.rawValue
+    private var commentFontStyle: CommentFont { CommentFont.resolve(commentFontRaw) }
 
     /// 現在のジャンル(rawValue → enum)
     private var poiGenre: POIGenre { POIGenre(rawValue: poiGenreRaw) ?? .none }
@@ -171,10 +174,13 @@ struct ContentView: View {
                             .frame(width: geo.size.width * 0.36,
                                    height: geo.size.width * 0.36)
                     }
-                    // コメント(地図の下)。雑誌風の明朝(セリフ)体。
+                    // コメント(地図の下)。設定で選んだ雑誌風書体。
                     if !commentText.isEmpty {
                         Text(commentText)
-                            .font(.system(size: commentFontSize, weight: .semibold, design: .serif))
+                            .font(.system(size: commentFontSize,
+                                          weight: commentFontStyle.swiftWeight,
+                                          design: commentFontStyle.design))
+                            .tracking(commentFontSize * commentFontStyle.trackingRatio)
                             .foregroundStyle(.white)
                             .shadow(color: .black.opacity(0.55), radius: 3, y: 1)
                             .fixedSize(horizontal: false, vertical: true)
@@ -513,6 +519,7 @@ struct ContentView: View {
             intensity: intensity,
             coolness: coolness,
             monochrome: monochrome,
+            commentFont: commentFontStyle,
             location: locationManager.location,
             placeName: locationManager.placeName,
             date: Date(),
@@ -565,6 +572,7 @@ struct ContentView: View {
         let currentIntensity = intensity
         let currentCoolness = coolness
         let currentMonochrome = monochrome
+        let currentCommentFont = commentFontStyle
         let currentMapZoom = mapZoom
         let currentMapEnabled = mapEnabled
         let currentComment = commentText
@@ -584,6 +592,7 @@ struct ContentView: View {
                 intensity: currentIntensity,
                 coolness: currentCoolness,
                 monochrome: currentMonochrome,
+                commentFont: currentCommentFont,
                 mapZoom: currentMapZoom,
                 mapEnabled: currentMapEnabled,
                 comment: currentComment,

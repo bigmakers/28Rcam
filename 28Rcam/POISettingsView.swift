@@ -24,6 +24,13 @@ struct POISettingsView: View {
     // GR風ハイコントラスト白黒(ContentView と同一キー)
     @AppStorage("monochrome") private var monochrome = false
 
+    // コメント書体(ContentView と同一キー)
+    @AppStorage("commentFont") private var commentFontRaw = CommentFont.minchoEditorial.rawValue
+    private var commentFontBinding: Binding<CommentFont> {
+        Binding(get: { CommentFont.resolve(commentFontRaw) },
+                set: { commentFontRaw = $0.rawValue })
+    }
+
     /// rawValue 文字列と POIGenre の橋渡し
     private var genreBinding: Binding<POIGenre> {
         Binding(
@@ -56,6 +63,15 @@ struct POISettingsView: View {
                     Text("撮影地点の近くのスポット名と距離が写真に焼き込まれます。ジャンル『なし』で無効になります。")
                         .font(.system(size: 13))
                         .foregroundStyle(.secondary)
+                }
+
+                Section("コメント書体") {
+                    Picker("書体", selection: commentFontBinding) {
+                        ForEach(CommentFont.allCases) { font in
+                            Text(font.label).tag(font)
+                        }
+                    }
+                    .pickerStyle(.menu)
                 }
 
                 Section("フィルム調") {
