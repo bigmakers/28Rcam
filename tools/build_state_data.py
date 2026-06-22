@@ -15,12 +15,13 @@ OUTPUT_DIR = "/Users/harasakidaisaku/28Rcam/28Rcam/Resources"
 OUTPUT_PATH = os.path.join(OUTPUT_DIR, "states.min.json")
 
 
-EPSILON = 0.03      # RDP 簡略化(度)≒3km。小さなサムネ地図には十分
-MIN_SPAN = 0.06     # この経緯度スパン未満の微小リング(島)は捨てる
+EPSILON = 0.008     # RDP 簡略化(度)≒0.9km。高ズームでも滑らかに
+MIN_SPAN = 0.03     # この経緯度スパン未満の微小リング(島)は捨てる
+PRECISION = 3       # 座標小数桁(3=約110m)
 
 
 def round2(c):
-    return [round(c[0], 2), round(c[1], 2)]
+    return [round(c[0], PRECISION), round(c[1], PRECISION)]
 
 
 def dedup_ring(ring):
