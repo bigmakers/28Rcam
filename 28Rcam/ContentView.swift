@@ -56,6 +56,8 @@ struct ContentView: View {
 
     /// 写真に焼き込むコメント(撮影後も自動クリアしない)
     @State private var commentText = ""
+    /// コメント入力のフォーカス(キーボード表示制御)
+    @FocusState private var commentFocused: Bool
 
     /// 現在のジャンル(rawValue → enum)
     private var poiGenre: POIGenre { POIGenre(rawValue: poiGenreRaw) ?? .none }
@@ -176,6 +178,8 @@ struct ContentView: View {
         // 地図表示中は写真全体のピンチで地図をズーム
         .contentShape(Rectangle())
         .gesture(mapZoomGesture)
+        // プレビュータップでキーボードを閉じる
+        .onTapGesture { commentFocused = false }
     }
 
     /// カメラ映像 or 権限メッセージ。
@@ -313,7 +317,14 @@ struct ContentView: View {
                       axis: .vertical)
                 .foregroundStyle(.white)
                 .lineLimit(1...10)
+                .focused($commentFocused)
                 .onChange(of: commentText) { _ in capCommentLines() }
+                .toolbar {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button("完了") { Haptics.tick(); commentFocused = false }
+                    }
+                }
 
             if !commentText.isEmpty {
                 Button {
