@@ -73,6 +73,12 @@ struct ContentView: View {
         default:                   return 0
         }
     }
+    /// 横持ち(90°/270°)かどうか。
+    private var previewIsLandscape: Bool { captureQuarterTurns % 2 == 1 }
+    /// プレビュー枠のアスペクト比。横持ち時は出力に合わせて横長にする。
+    private var effectivePreviewRatio: CGFloat {
+        previewIsLandscape ? (1 / cropAspect.previewRatio) : cropAspect.previewRatio
+    }
 
     /// 現在のジャンル(rawValue → enum)
     private var poiGenre: POIGenre { POIGenre(rawValue: poiGenreRaw) ?? .none }
@@ -92,9 +98,9 @@ struct ContentView: View {
             VStack(spacing: 0) {
                 preview
                     .frame(maxWidth: .infinity)
-                    .aspectRatio(cropAspect.previewRatio, contentMode: .fit)
+                    .aspectRatio(effectivePreviewRatio, contentMode: .fit)
                     .clipped()
-                    .animation(.easeInOut(duration: 0.2), value: cropAspect.previewRatio)
+                    .animation(.easeInOut(duration: 0.25), value: effectivePreviewRatio)
                     .overlay(alignment: .topTrailing) {
                         // ヘルプボタン(右上、コントロールと干渉しない位置)
                         Button { Haptics.tick(); showHelp = true } label: {
@@ -179,42 +185,56 @@ struct ContentView: View {
         nearbyManager.update(for: location, genre: poiGenre, count: poiCount)
     }
 
-    /// 通常モード: フルフレームの映像 + 左上の liveOverlay と地図(従来レイアウト)
+    /// 通常モード: 映像 + 左上の情報。横持ち時は出力と同じく全体を回して
+    /// 横向きの仕上がりプレビューを見せる(WYSIWYG)。
     private var normalPreview: some View {
-        ZStack(alignment: .topLeading) {
-            cameraLayer()
-
-            // 左上: 焼き込み内容(テキスト + その下に地図)のライブ表示
-            GeometryReader { geo in
-                VStack(alignment: .leading, spacing: 10) {
-                    liveOverlay
-                    if mapEnabled, let mapImage {
-                        Image(uiImage: mapImage)
-                            .resizable()
-                            .frame(width: geo.size.width * 0.36,
-                                   height: geo.size.width * 0.36)
-                    }
-                    // コメント(地図の下)。設定で選んだ雑誌風書体。
-                    if !commentText.isEmpty {
-                        Text(commentText)
-                            .font(.system(size: commentFontSize,
-                                          weight: commentFontStyle.swiftWeight,
-                                          design: commentFontStyle.design))
-                            .tracking(commentFontSize * commentFontStyle.trackingRatio)
-                            .foregroundStyle(.white)
-                            .shadow(color: .black.opacity(0.55), radius: 3, y: 1)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .lineLimit(10)
-                    }
-                }
-                .padding(16)
-            }
+        GeometryReader { container in
+            let turns = captureQuarterTurns
+            let landscape = (turns % 2 == 1)
+            // 「縦の作業空間」サイズ(回転前)。横持ち時は幅高さを入れ替える。
+            let contentSize = landscape
+                ? CGSize(width: container.size.height, height: container.size.width)
+                : container.size
+            previewComposition(contentSize: contentSize)
+                .frame(width: contentSize.width, height: contentSize.height)
+                .rotationEffect(.degrees(Double(turns) * 90))
+                .position(x: container.size.width / 2, y: container.size.height / 2)
         }
         // 地図表示中は写真全体のピンチで地図をズーム
         .contentShape(Rectangle())
         .gesture(mapZoomGesture)
         // プレビュータップでキーボードを閉じる
         .onTapGesture { commentFocused = false }
+    }
+
+    /// 縦の作業空間で組む「カメラ + 左上情報」の合成(回転前)。
+    private func previewComposition(contentSize: CGSize) -> some View {
+        ZStack(alignment: .topLeading) {
+            cameraLayer()
+
+            VStack(alignment: .leading, spacing: 10) {
+                liveOverlay
+                if mapEnabled, let mapImage {
+                    Image(uiImage: mapImage)
+                        .resizable()
+                        .frame(width: contentSize.width * 0.36,
+                               height: contentSize.width * 0.36)
+                }
+                // コメント(地図の下)。設定で選んだ雑誌風書体。
+                if !commentText.isEmpty {
+                    Text(commentText)
+                        .font(.system(size: commentFontSize,
+                                      weight: commentFontStyle.swiftWeight,
+                                      design: commentFontStyle.design))
+                        .tracking(commentFontSize * commentFontStyle.trackingRatio)
+                        .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.55), radius: 3, y: 1)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(10)
+                }
+            }
+            .padding(16)
+        }
     }
 
     /// カメラ映像 or 権限メッセージ。
