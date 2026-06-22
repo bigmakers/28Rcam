@@ -1,0 +1,42 @@
+name: 28Rcam
+options:
+  bundleIdPrefix: com.harasaki
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+targets:
+  28Rcam:
+    type: application
+    platform: iOS
+    sources:
+      - 28Rcam
+    settings:
+      base:
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        # 数字始まりはモジュール名/Bundle ID に使えないため明示指定(表示名は 28Rcam)
+        PRODUCT_MODULE_NAME: App28Rcam
+        PRODUCT_BUNDLE_IDENTIFIER: com.harasaki.app28Rcam
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # Core Image の Metal カーネルをビルドするためのフラグ
+        MTL_COMPILER_FLAGS: -fcikernel
+        MTLLINKER_FLAGS: -cikernel
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: 4666YH8WY2
+    info:
+      path: 28Rcam/Info.plist
+      properties:
+        CFBundleDisplayName: 28Rcam
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        NSCameraUsageDescription: "撮影した写真に地名・座標・国境地図を重ねて記録するためにカメラを使用します。例:旅先でシャッターを押すと、その場所の地名や地図が写真に焼き込まれて保存されます。"
+        NSLocationWhenInUseUsageDescription: "撮影地点の地名と座標を写真や地図に記録するために位置情報を使用します。例:撮影場所が「Tokyo, Japan / 35.68°N, 139.69°E」として写真に焼き込まれます。"
+        NSPhotoLibraryAddUsageDescription: "地名や地図を焼き込んで作成した写真をフォトライブラリに保存するために使用します。例:シャッター後、加工済みの一枚がカメラロールに追加されます。"
+        NSPhotoLibraryUsageDescription: "フォトライブラリから加工する写真を選ぶために使用します。例:選んだ写真に、その撮影地の地名・地図・日付をポラロイド風に焼き込んで保存します。"
