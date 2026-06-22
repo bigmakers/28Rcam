@@ -82,6 +82,15 @@ struct ContentView: View {
         default:                   return .degrees(0)
         }
     }
+    /// 左上アンカーで回した情報ブロックを、向きに対応する隅へ移す平行移動量。
+    private func infoOffset(_ size: CGSize) -> CGSize {
+        switch captureQuarterTurns {
+        case 1:  return CGSize(width: 0, height: size.height)            // 左下
+        case 2:  return CGSize(width: size.width, height: size.height)   // 右下
+        case 3:  return CGSize(width: size.width, height: 0)             // 右上
+        default: return .zero                                            // 左上
+        }
+    }
 
     /// 現在のジャンル(rawValue → enum)
     private var poiGenre: POIGenre { POIGenre(rawValue: poiGenreRaw) ?? .none }
@@ -194,10 +203,12 @@ struct ContentView: View {
             cameraLayer()
 
             GeometryReader { geo in
+                // 情報の起点(左上)をその向きに対応する隅に置き、その隅を軸に回転。
+                // これで出力(回転後画像の左上)と同じ位置・向きになる。被写体は無回転。
                 infoLiveBlock(width: geo.size.width)
-                    // 文字情報だけブロック中心まわりに回転(枠外に消えない)。被写体は無回転。
-                    .rotationEffect(infoAngle)
-                    .animation(.easeInOut(duration: 0.25), value: infoAngle)
+                    .rotationEffect(infoAngle, anchor: .topLeading)
+                    .offset(infoOffset(geo.size))
+                    .animation(.easeInOut(duration: 0.25), value: captureQuarterTurns)
             }
         }
         // 地図表示中は写真全体のピンチで地図をズーム
