@@ -17,6 +17,8 @@ struct ContentView: View {
     @AppStorage("filmIntensity") private var intensity = 0.8
     /// 色温度(寒色強度)。0=標準, 1=最大寒色
     @AppStorage("coolness") private var coolness = 0.35
+    /// GR風ハイコントラスト白黒モード
+    @AppStorage("monochrome") private var monochrome = false
     @State private var lastThumbnail: UIImage?
     @State private var isSaving = false
     @State private var flashOpacity = 0.0
@@ -188,6 +190,7 @@ struct ContentView: View {
             MetalPreviewView(camera: camera,
                              intensity: intensity,
                              coolness: coolness,
+                             monochrome: monochrome,
                              squareCrop: false)
         }
     }
@@ -475,6 +478,7 @@ struct ContentView: View {
             aspectH: aspect.h,
             intensity: intensity,
             coolness: coolness,
+            monochrome: monochrome,
             location: locationManager.location,
             placeName: locationManager.placeName,
             date: Date(),
@@ -526,6 +530,7 @@ struct ContentView: View {
         let aspect = cropAspect
         let currentIntensity = intensity
         let currentCoolness = coolness
+        let currentMonochrome = monochrome
         let currentMapZoom = mapZoom
         let currentMapEnabled = mapEnabled
         let currentComment = commentText
@@ -544,6 +549,7 @@ struct ContentView: View {
                 aspectH: aspect.h,
                 intensity: currentIntensity,
                 coolness: currentCoolness,
+                monochrome: currentMonochrome,
                 mapZoom: currentMapZoom,
                 mapEnabled: currentMapEnabled,
                 comment: currentComment,

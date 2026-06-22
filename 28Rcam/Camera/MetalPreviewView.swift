@@ -7,6 +7,7 @@ struct MetalPreviewView: UIViewRepresentable {
     @ObservedObject var camera: CameraManager
     var intensity: Double
     var coolness: Double
+    var monochrome: Bool
     var squareCrop: Bool
 
     func makeCoordinator() -> Renderer {
@@ -30,6 +31,7 @@ struct MetalPreviewView: UIViewRepresentable {
     func updateUIView(_ uiView: MTKView, context: Context) {
         context.coordinator.intensity = intensity
         context.coordinator.coolness = coolness
+        context.coordinator.monochrome = monochrome
         context.coordinator.squareCrop = squareCrop
     }
 
@@ -37,6 +39,7 @@ struct MetalPreviewView: UIViewRepresentable {
         let device = MTLCreateSystemDefaultDevice()
         var intensity: Double = 1.0
         var coolness: Double = 0.0
+        var monochrome = false
         var squareCrop = false
 
         private lazy var commandQueue = device?.makeCommandQueue()
@@ -67,7 +70,7 @@ struct MetalPreviewView: UIViewRepresentable {
                   let drawable = view.currentDrawable,
                   view.drawableSize.width > 0, view.drawableSize.height > 0 else { return }
 
-            input = NoirFilmFilter.shared.apply(to: input, intensity: intensity, coolness: coolness)
+            input = NoirFilmFilter.shared.apply(to: input, intensity: intensity, coolness: coolness, monochrome: monochrome)
 
             if squareCrop {
                 let side = min(input.extent.width, input.extent.height)

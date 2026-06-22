@@ -12,8 +12,9 @@ final class NoirFilmFilter {
         return try? CIColorKernel(functionName: "noirFilm", fromMetalLibraryData: data)
     }()
 
-    func apply(to image: CIImage, intensity: Double, coolness: Double = 0) -> CIImage {
+    func apply(to image: CIImage, intensity: Double, coolness: Double = 0, monochrome: Bool = false) -> CIImage {
         guard intensity > 0.001 else {
+            if monochrome { return applyMono(to: image, intensity: 0) }
             return coolness > 0.001 ? applyCoolness(to: image, coolness: coolness) : image
         }
 
@@ -46,11 +47,24 @@ final class NoirFilmFilter {
         // フィルムグレイン (静的ノイズ、overlay 系ブレンドで控えめに合成)
         output = applyGrain(to: output, intensity: intensity)
 
-        if coolness > 0.001 {
+        // モノクロ(GR風ハイコントラスト白黒)優先。寒色は白黒では無効。
+        if monochrome {
+            output = applyMono(to: output, intensity: intensity)
+        } else if coolness > 0.001 {
             output = applyCoolness(to: output, coolness: coolness)
         }
 
         return output
+    }
+
+    /// GR風ハイコントラスト白黒: 完全脱色 + 追加コントラスト。
+    private func applyMono(to image: CIImage, intensity: Double) -> CIImage {
+        let cc = CIFilter.colorControls()
+        cc.inputImage = image
+        cc.saturation = 0
+        cc.contrast = Float(1.0 + 0.15 * intensity)   // ハイコントラスト
+        cc.brightness = 0
+        return cc.outputImage ?? image
     }
 
     /// フィルムグレインを低不透明度でオーバーレイブレンドする。

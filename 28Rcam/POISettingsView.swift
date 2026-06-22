@@ -21,6 +21,9 @@ struct POISettingsView: View {
     // フィルム強度(コントラスト/グレイン/減光。ContentView と同一キーで自動同期)
     @AppStorage("filmIntensity") private var intensity = 0.8
 
+    // GR風ハイコントラスト白黒(ContentView と同一キー)
+    @AppStorage("monochrome") private var monochrome = false
+
     /// rawValue 文字列と POIGenre の橋渡し
     private var genreBinding: Binding<POIGenre> {
         Binding(
@@ -56,6 +59,8 @@ struct POISettingsView: View {
                 }
 
                 Section("フィルム調") {
+                    Toggle("モノクロ(ハイコントラスト白黒)", isOn: $monochrome)
+
                     VStack(alignment: .leading, spacing: 8) {
                         Text("コントラスト / 強さ")
                             .font(.system(size: 14))
