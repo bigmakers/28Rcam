@@ -13,7 +13,8 @@ struct ContentView: View {
 
     /// 地図表示オン/オフ(永続化)
     @AppStorage("mapEnabled") private var mapEnabled = false
-    @State private var intensity = 0.8
+    /// フィルム強度(コントラスト/グレイン/減光)。設定シートで調整。
+    @AppStorage("filmIntensity") private var intensity = 0.8
     /// 色温度(寒色強度)。0=標準, 1=最大寒色
     @AppStorage("coolness") private var coolness = 0.35
     @State private var lastThumbnail: UIImage?
@@ -261,18 +262,6 @@ struct ContentView: View {
 
             commentField
 
-            HStack(spacing: 12) {
-                Image(systemName: "circle.lefthalf.filled")
-                    .foregroundStyle(.white.opacity(0.7))
-                Slider(value: $intensity, in: 0...1)
-                    .tint(.white)
-                Text(String(format: "%.0f%%", intensity * 100))
-                    .font(.system(size: 13, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.7))
-                    .frame(width: 46, alignment: .trailing)
-            }
-            .padding(.horizontal, 28)
-
             HStack {
                 // 左側: サムネイル + ギャラリー取り込みボタン
                 VStack(spacing: 6) {
@@ -354,7 +343,7 @@ struct ContentView: View {
             Spacer(minLength: 0)
 
             // 固定スペック表示(非タップ)
-            Text("28mm  f2.8")
+            Text("28mm  f2.8~")
                 .font(.system(size: 13, weight: .semibold, design: .monospaced))
                 .foregroundStyle(.white.opacity(0.85))
                 .padding(.horizontal, 10)

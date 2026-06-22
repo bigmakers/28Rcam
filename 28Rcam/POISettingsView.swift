@@ -18,6 +18,9 @@ struct POISettingsView: View {
     // 色温度(ContentView と同一キーで自動同期)
     @AppStorage("coolness") private var coolness = 0.35
 
+    // フィルム強度(コントラスト/グレイン/減光。ContentView と同一キーで自動同期)
+    @AppStorage("filmIntensity") private var intensity = 0.8
+
     /// rawValue 文字列と POIGenre の橋渡し
     private var genreBinding: Binding<POIGenre> {
         Binding(
@@ -50,6 +53,24 @@ struct POISettingsView: View {
                     Text("撮影地点の近くのスポット名と距離が写真に焼き込まれます。ジャンル『なし』で無効になります。")
                         .font(.system(size: 13))
                         .foregroundStyle(.secondary)
+                }
+
+                Section("フィルム調") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("コントラスト / 強さ")
+                            .font(.system(size: 14))
+                        HStack {
+                            Image(systemName: "circle.lefthalf.filled")
+                                .font(.system(size: 13))
+                                .foregroundStyle(.secondary)
+                            Slider(value: $intensity, in: 0...1)
+                            Text(String(format: "%.0f%%", intensity * 100))
+                                .font(.system(size: 12, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 40, alignment: .trailing)
+                        }
+                    }
+                    .padding(.vertical, 4)
                 }
 
                 Section("色味") {
