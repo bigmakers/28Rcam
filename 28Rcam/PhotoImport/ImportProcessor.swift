@@ -1,3 +1,4 @@
+import CoreGraphics
 import CoreLocation
 import MapKit
 import Photos
@@ -11,7 +12,8 @@ enum ImportProcessor {
     ///   - image: 選択・正立済みの UIImage
     ///   - location: PHAsset / EXIF から取得した撮影位置 (nil 可)
     ///   - date: PHAsset / EXIF から取得した撮影日時 (nil 可)
-    ///   - polaroid: ポラロイドモード
+    ///   - aspectW: クロップ幅比
+    ///   - aspectH: クロップ高さ比
     ///   - intensity: ノワール強度 0–1
     ///   - mapZoom: 地図ズーム倍率
     ///   - mapEnabled: 地図オーバーレイ有効か
@@ -26,7 +28,8 @@ enum ImportProcessor {
         image: UIImage,
         location: CLLocation?,
         date: Date?,
-        polaroid: Bool,
+        aspectW: CGFloat,
+        aspectH: CGFloat,
         intensity: Double,
         coolness: Double = 0,
         mapZoom: Double,
@@ -34,9 +37,9 @@ enum ImportProcessor {
         comment: String,
         poiGenre: POIGenre,
         poiCount: Int,
-        showPlaceName: Bool = true,
-        showCoordinates: Bool = true,
-        showDateTime: Bool = true
+        showPlaceName: Bool = false,
+        showCoordinates: Bool = false,
+        showDateTime: Bool = false
     ) async -> UIImage? {
         let resolvedDate = date ?? Date()
 
@@ -57,7 +60,8 @@ enum ImportProcessor {
         }
 
         let options = CaptureOptions(
-            polaroid: polaroid,
+            aspectW: aspectW,
+            aspectH: aspectH,
             intensity: intensity,
             coolness: coolness,
             location: location,

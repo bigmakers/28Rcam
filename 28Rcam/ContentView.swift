@@ -7,10 +7,12 @@ struct ContentView: View {
     @StateObject private var locationManager = LocationManager()
     @StateObject private var nearbyManager = NearbyPlacesManager()
 
-    /// ポラロイドモード(デフォルト ON、切替状態は永続化)
-    @AppStorage("polaroid") private var polaroid = true
+    /// アスペクト比(rawValue を AppStorage で永続化)
+    @AppStorage("cropAspect") private var cropAspectRaw = CropAspect.r43.rawValue
+    private var cropAspect: CropAspect { CropAspect(rawValue: cropAspectRaw) ?? .r43 }
+
     /// 地図表示オン/オフ(永続化)
-    @AppStorage("mapEnabled") private var mapEnabled = true
+    @AppStorage("mapEnabled") private var mapEnabled = false
     @State private var intensity = 0.8
     /// 色温度(寒色強度)。0=標準, 1=最大寒色
     @AppStorage("coolness") private var coolness = 0.35
@@ -31,11 +33,11 @@ struct ContentView: View {
     @AppStorage("mapZoom") private var mapZoom = 2.5
 
     /// 地名を焼き込むか(コード見出し + 📍行)
-    @AppStorage("showPlaceName") private var showPlaceName = true
+    @AppStorage("showPlaceName") private var showPlaceName = false
     /// 座標を焼き込むか
-    @AppStorage("showCoordinates") private var showCoordinates = true
+    @AppStorage("showCoordinates") private var showCoordinates = false
     /// 日時を焼き込むか
-    @AppStorage("showDateTime") private var showDateTime = true
+    @AppStorage("showDateTime") private var showDateTime = false
 
     /// ヘルプシート表示フラグ
     @State private var showHelp = false
@@ -45,7 +47,7 @@ struct ContentView: View {
     /// 近くのスポット設定シート表示フラグ
     @State private var showPOISettings = false
     /// 近くのスポットのジャンル(永続化、POISettingsView と整合)
-    @AppStorage("poiGenre") private var poiGenreRaw = POIGenre.food.rawValue
+    @AppStorage("poiGenre") private var poiGenreRaw = POIGenre.none.rawValue
     /// 近くのスポットの表示件数(永続化)
     @AppStorage("poiCount") private var poiCount = 3
 
@@ -53,7 +55,7 @@ struct ContentView: View {
     @State private var commentText = ""
 
     /// 現在のジャンル(rawValue → enum)
-    private var poiGenre: POIGenre { POIGenre(rawValue: poiGenreRaw) ?? .food }
+    private var poiGenre: POIGenre { POIGenre(rawValue: poiGenreRaw) ?? .none }
 
     /// ピンチ開始時の基準倍率(ジェスチャ中のみ非 nil)
     @State private var gestureBaseZoom: Double?
@@ -70,9 +72,9 @@ struct ContentView: View {
             VStack(spacing: 0) {
                 preview
                     .frame(maxWidth: .infinity)
-                    .aspectRatio(polaroid ? 1.12 / 1.30 : 9.0 / 16.0, contentMode: .fit)
+                    .aspectRatio(cropAspect.previewRatio, contentMode: .fit)
                     .clipped()
-                    .animation(.easeInOut(duration: 0.2), value: polaroid)
+                    .animation(.easeInOut(duration: 0.2), value: cropAspect.previewRatio)
                     .overlay(alignment: .topTrailing) {
                         // ヘルプボタン(右上、コントロールと干渉しない位置)
                         Button { Haptics.tick(); showHelp = true } label: {
@@ -120,36 +122,27 @@ struct ContentView: View {
 
     // MARK: - Preview
 
-    /// プレビュー本体。ポラロイドモードでは保存写真(composePolaroid)と同じ
-    /// 白フチ + 下帯キャプションのレイアウトを再現する。
-    /// フラッシュ overlay と位置変化による地図再生成は両モード共通。
     @ViewBuilder
     private var preview: some View {
-        Group {
-            if polaroid {
-                polaroidPreview
-            } else {
-                normalPreview
+        normalPreview
+            .overlay(
+                Color.white
+                    .opacity(flashOpacity)
+                    .allowsHitTesting(false)
+            )
+            .onChange(of: locationManager.location) { _ in
+                updateMapImageIfNeeded()
+                updateNearbyPlaces()
             }
-        }
-        .overlay(
-            Color.white
-                .opacity(flashOpacity)
-                .allowsHitTesting(false)
-        )
-        .onChange(of: locationManager.location) { _ in
-            updateMapImageIfNeeded()
-            updateNearbyPlaces()
-        }
-        .onChange(of: mapEnabled) { _ in
-            updateMapImageIfNeeded()
-        }
-        .onChange(of: poiGenreRaw) { _ in
-            updateNearbyPlaces()
-        }
-        .onChange(of: poiCount) { _ in
-            updateNearbyPlaces()
-        }
+            .onChange(of: mapEnabled) { _ in
+                updateMapImageIfNeeded()
+            }
+            .onChange(of: poiGenreRaw) { _ in
+                updateNearbyPlaces()
+            }
+            .onChange(of: poiCount) { _ in
+                updateNearbyPlaces()
+            }
     }
 
     /// 現在地・ジャンル・件数で周辺スポットを更新する(マネージャ側で重複取得を判定)。
@@ -161,7 +154,7 @@ struct ContentView: View {
     /// 通常モード: フルフレームの映像 + 左上の liveOverlay と地図(従来レイアウト)
     private var normalPreview: some View {
         ZStack(alignment: .topLeading) {
-            cameraLayer(squareCrop: false)
+            cameraLayer()
 
             // 左上: 焼き込み内容(テキスト + その下に地図)のライブ表示
             GeometryReader { geo in
@@ -182,119 +175,9 @@ struct ContentView: View {
         }
     }
 
-    /// ポラロイドモード: composePolaroid と同じ寸法でライブプレビューを構成する。
-    /// 全体幅 W に対し photoSide = W / 1.12、margin = photoSide * 0.06。
-    /// キャンバス比率 = (side*1.12) : (side*1.30) を aspectRatio(1.12/1.30) で枠に収める。
-    private var polaroidPreview: some View {
-        GeometryReader { geo in
-            let totalWidth = geo.size.width
-            let photoSide = totalWidth / 1.12
-            let margin = photoSide * 0.06
-            let mapSide = photoSide * 0.34
-            let mapPad = photoSide * 0.05
-
-            VStack(alignment: .leading, spacing: 0) {
-                // 上部: 上・左・右 margin の白フチ内に正方形カメラ映像。
-                // 映像左上に地図を重ね、ピンチズームを維持する。
-                ZStack(alignment: .topLeading) {
-                    cameraLayer(squareCrop: true)
-                        .frame(width: photoSide, height: photoSide)
-                        .clipped()
-
-                    // 地図 + その下に近くのスポット(composePolaroid と同じ配置)
-                    VStack(alignment: .leading, spacing: photoSide * 0.012) {
-                        if mapEnabled, let mapImage {
-                            Image(uiImage: mapImage)
-                                .resizable()
-                                .frame(width: mapSide, height: mapSide)
-                                .contentShape(Rectangle())
-                                .gesture(mapZoomGesture)
-                        }
-                        polaroidPlaces(photoSide: photoSide)
-                    }
-                    .offset(x: mapPad, y: mapPad)
-                }
-                .padding(.top, margin)
-                .padding(.horizontal, margin)
-
-                // 下帯キャプション
-                polaroidCaption(photoSide: photoSide)
-                    .padding(.leading, margin + photoSide * 0.008)
-                    .padding(.top, photoSide * 0.03)
-
-                Spacer(minLength: 0)
-            }
-            .frame(width: totalWidth, height: geo.size.height, alignment: .topLeading)
-            .background(Color(white: 0.97))
-        }
-    }
-
-    /// composePolaroid の下帯テキスト 3 行(地名コード / 📍地名 / 日時 + 座標)。
-    /// フォントサイズは photoSide 基準で composePolaroid (64/36/27 * side/1000) と一致。
+    /// カメラ映像 or 権限メッセージ。
     @ViewBuilder
-    private func polaroidCaption(photoSide: CGFloat) -> some View {
-        let ink = Color(white: 0.22)
-        let hasComment = !commentText.isEmpty
-        // コメント有無で composePolaroid に合わせてフォントサイズを切り替える
-        let codeRatio: CGFloat = hasComment ? 0.056 : 0.064
-        let placeRatio: CGFloat = hasComment ? 0.030 : 0.036
-        let subtitleRatio: CGFloat = hasComment ? 0.024 : 0.027
-        VStack(alignment: .leading, spacing: photoSide * 0.01) {
-            if showPlaceName, let code = PhotoRenderer.placeCode(from: locationManager.placeName) {
-                Text(code)
-                    .font(.system(size: photoSide * codeRatio, weight: .heavy))
-                    .foregroundStyle(ink)
-            }
-            if hasComment {
-                Text(commentText)
-                    .font(.system(size: photoSide * 0.032, weight: .bold))
-                    .foregroundStyle(ink)
-            }
-            if showPlaceName, !locationManager.placeName.isEmpty {
-                Text("📍 \(locationManager.placeName)")
-                    .font(.system(size: photoSide * placeRatio, weight: .bold))
-                    .foregroundStyle(ink)
-            }
-            TimelineView(.periodic(from: .now, by: 60)) { context in
-                let subtitle = captionSubtitle(date: context.date)
-                if !subtitle.isEmpty {
-                    Text(subtitle)
-                        .font(.system(size: photoSide * subtitleRatio, weight: .regular, design: .monospaced))
-                        .foregroundStyle(ink.opacity(0.65))
-                }
-            }
-        }
-    }
-
-    /// 写真上(地図の下)の近くのスポット表示(composePolaroid の配置に対応)。
-    @ViewBuilder
-    private func polaroidPlaces(photoSide: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: photoSide * 0.006) {
-            ForEach(nearbyManager.places.prefix(6).map(\.display), id: \.self) { place in
-                Text("・" + place)
-                    .font(.system(size: photoSide * 0.026, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.92))
-                    .shadow(color: .black.opacity(0.55), radius: 3, y: 1)
-                    .lineLimit(1)
-            }
-        }
-    }
-
-    /// 下帯3行目: 日時 +(座標があれば)"   " + 座標。composePolaroid と同一の組み立て。
-    private func captionSubtitle(date: Date) -> String {
-        var parts: [String] = []
-        if showDateTime {
-            parts.append(PhotoRenderer.displayDateFormatter.string(from: date))
-        }
-        if showCoordinates, let coordinate = locationManager.location?.coordinate {
-            parts.append(coordinate.displayString)
-        }
-        return parts.joined(separator: "   ")
-    }
-
-    /// カメラ映像 or 権限メッセージ。両モード共通。
-    @ViewBuilder
-    private func cameraLayer(squareCrop: Bool) -> some View {
+    private func cameraLayer() -> some View {
         switch camera.status {
         case .denied:
             permissionMessage("カメラへのアクセスが許可されていません。\n設定アプリから許可してください。")
@@ -304,7 +187,7 @@ struct ContentView: View {
             MetalPreviewView(camera: camera,
                              intensity: intensity,
                              coolness: coolness,
-                             squareCrop: squareCrop)
+                             squareCrop: false)
         }
     }
 
@@ -404,17 +287,21 @@ struct ContentView: View {
 
                 Spacer()
 
+                // アスペクト比切替ボタン(ポラロイドボタン位置)
                 Button {
                     Haptics.tick()
-                    polaroid.toggle()
+                    let all = CropAspect.allCases
+                    let idx = all.firstIndex(of: cropAspect) ?? 0
+                    let next = all[(idx + 1) % all.count]
+                    cropAspectRaw = next.rawValue
                 } label: {
                     VStack(spacing: 4) {
-                        Image(systemName: polaroid ? "square.fill" : "square")
-                            .font(.system(size: 26))
-                        Text("Polaroid")
-                            .font(.system(size: 11, weight: .semibold))
+                        Image(systemName: "aspectratio")
+                            .font(.system(size: 22))
+                        Text(cropAspect.label)
+                            .font(.system(size: 13, weight: .bold, design: .monospaced))
                     }
-                    .foregroundStyle(polaroid ? .yellow : .white)
+                    .foregroundStyle(.white)
                     .frame(width: 56, height: 56)
                 }
             }
@@ -592,19 +479,22 @@ struct ContentView: View {
             withAnimation(.easeOut(duration: 0.25)) { flashOpacity = 0 }
         }
 
-        let options = CaptureOptions(polaroid: polaroid,
-                                     intensity: intensity,
-                                     coolness: coolness,
-                                     location: locationManager.location,
-                                     placeName: locationManager.placeName,
-                                     date: Date(),
-                                     mapZoom: mapZoom,
-                                     mapEnabled: mapEnabled,
-                                     comment: commentText,
-                                     nearbyPlaces: nearbyManager.places.map(\.display),
-                                     showPlaceName: showPlaceName,
-                                     showCoordinates: showCoordinates,
-                                     showDateTime: showDateTime)
+        let aspect = cropAspect
+        let options = CaptureOptions(
+            aspectW: aspect.w,
+            aspectH: aspect.h,
+            intensity: intensity,
+            coolness: coolness,
+            location: locationManager.location,
+            placeName: locationManager.placeName,
+            date: Date(),
+            mapZoom: mapZoom,
+            mapEnabled: mapEnabled,
+            comment: commentText,
+            nearbyPlaces: nearbyManager.places.map(\.display),
+            showPlaceName: showPlaceName,
+            showCoordinates: showCoordinates,
+            showDateTime: showDateTime)
 
         camera.capturePhoto { photo in
             DispatchQueue.global(qos: .userInitiated).async {
@@ -643,7 +533,7 @@ struct ContentView: View {
         isSaving = true
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
 
-        let currentPolaroid = polaroid
+        let aspect = cropAspect
         let currentIntensity = intensity
         let currentCoolness = coolness
         let currentMapZoom = mapZoom
@@ -660,7 +550,8 @@ struct ContentView: View {
                 image: image,
                 location: location,
                 date: date,
-                polaroid: currentPolaroid,
+                aspectW: aspect.w,
+                aspectH: aspect.h,
                 intensity: currentIntensity,
                 coolness: currentCoolness,
                 mapZoom: currentMapZoom,

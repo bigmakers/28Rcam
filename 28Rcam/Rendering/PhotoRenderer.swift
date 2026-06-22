@@ -6,7 +6,8 @@ import UIKit
 import UniformTypeIdentifiers
 
 struct CaptureOptions {
-    var polaroid: Bool
+    var aspectW: CGFloat = 9
+    var aspectH: CGFloat = 16
     var intensity: Double
     var coolness: Double = 0
     var location: CLLocation?
@@ -14,20 +15,20 @@ struct CaptureOptions {
     var date: Date
     var mapZoom: Double = 1
     /// 地図表示オン/オフ
-    var mapEnabled: Bool = true
+    var mapEnabled: Bool = false
     /// 見出し下に焼き込むコメント(空なら描画しない)
     var comment: String = ""
     /// 近くのスポット(display 済みの "名前 120m" 文字列)
     var nearbyPlaces: [String] = []
     /// 地名(コード見出し + 📍行)を焼き込むか
-    var showPlaceName: Bool = true
+    var showPlaceName: Bool = false
     /// 座標を焼き込むか
-    var showCoordinates: Bool = true
+    var showCoordinates: Bool = false
     /// 日時を焼き込むか
-    var showDateTime: Bool = true
+    var showDateTime: Bool = false
 }
 
-/// 撮影した写真にフィルタ・オーバーレイ・ポラロイド枠を適用し、
+/// 撮影した写真にフィルタ・オーバーレイを適用し、
 /// EXIF GPS 付きの JPEG データを生成する。
 final class PhotoRenderer {
     static let shared = PhotoRenderer()
@@ -77,18 +78,15 @@ final class PhotoRenderer {
 
     /// UIImage に対してオーバーレイ合成 → JPEG エンコードを行う共通本体。
     private func renderUIImage(_ filtered: UIImage, options: CaptureOptions) -> Data? {
-        let composed = options.polaroid
-            ? composePolaroid(filtered, options: options)
-            : composeOverlay(filtered, options: options)
-
+        let composed = composeOverlay(filtered, options: options)
         return encodeJPEG(composed, options: options)
     }
 
     // MARK: - 通常モード: 写真の左上に Passage 風のオーバーレイ
 
     private func composeOverlay(_ rawImage: UIImage, options: CaptureOptions) -> UIImage {
-        // 通常モードは縦長 9:16(ポートレート 16:9)にセンタークロップする
-        let image = centerCrop(rawImage, aspectW: 9, aspectH: 16)
+        // 選択されたアスペクト比(幅:高さ)にセンタークロップする
+        let image = centerCrop(rawImage, aspectW: options.aspectW, aspectH: options.aspectH)
         let size = image.size
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
@@ -163,113 +161,6 @@ final class PhotoRenderer {
         }
     }
 
-    // MARK: - ポラロイドモード: 真四角クロップ + 白フチ + 下帯キャプション
-
-    private func composePolaroid(_ image: UIImage, options: CaptureOptions) -> UIImage {
-        let squared = centerCropSquare(image)
-        let side = squared.size.width
-
-        let margin = side * 0.06
-        let bottomBand = side * 0.24
-        let canvasSize = CGSize(width: side + margin * 2,
-                                height: side + margin + bottomBand)
-
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        let renderer = UIGraphicsImageRenderer(size: canvasSize, format: format)
-
-        return renderer.image { context in
-            UIColor(white: 0.97, alpha: 1).setFill()
-            context.fill(CGRect(origin: .zero, size: canvasSize))
-
-            squared.draw(in: CGRect(x: margin, y: margin, width: side, height: side))
-
-            let u = side / 1000.0
-            let mapPad = side * 0.05
-            var poiY = margin + mapPad
-
-            // 写真領域(白フチ内の正方形)左上に国境アウトライン地図を焼き込む(オフ時はスキップ)
-            if options.mapEnabled, let coordinate = options.location?.coordinate {
-                let mapSide = side * 0.34
-                if let map = MapOutlineRenderer.image(for: coordinate, sidePx: mapSide, zoom: options.mapZoom) {
-                    let origin = CGPoint(x: margin + mapPad,
-                                         y: margin + mapPad)
-                    map.draw(in: CGRect(origin: origin,
-                                        size: CGSize(width: mapSide, height: mapSide)))
-                    poiY = origin.y + mapSide + 12 * u
-                }
-            }
-
-            // 近くのスポットを写真上(地図の下)に焼き込む。白文字 + 影で視認性を確保
-            if !options.nearbyPlaces.isEmpty {
-                let poiShadow = NSShadow()
-                poiShadow.shadowColor = UIColor.black.withAlphaComponent(0.55)
-                poiShadow.shadowBlurRadius = 8 * u
-                poiShadow.shadowOffset = CGSize(width: 0, height: 2 * u)
-                let poiFont = UIFont.systemFont(ofSize: 26 * u, weight: .semibold)
-                for place in options.nearbyPlaces.prefix(6) {
-                    let attributed = NSAttributedString(string: "・" + place, attributes: [
-                        .font: poiFont,
-                        .foregroundColor: UIColor.white.withAlphaComponent(0.92),
-                        .shadow: poiShadow,
-                    ])
-                    attributed.draw(at: CGPoint(x: margin + mapPad, y: poiY))
-                    poiY += attributed.size().height + 6 * u
-                }
-            }
-            let textX = margin + 8 * u
-            var y = margin + side + 30 * u
-            let ink = UIColor(white: 0.22, alpha: 1)
-            let hasComment = !options.comment.isEmpty
-
-            // コメント有無で左列のフォント・行間を切り替える(帯 240u に収めるため)
-            let codeSize: CGFloat = hasComment ? 56 * u : 64 * u
-            let placeSize: CGFloat = hasComment ? 30 * u : 36 * u
-            let subtitleSize: CGFloat = hasComment ? 24 * u : 27 * u
-            let leftLineGap: CGFloat = hasComment ? 8 * u : 10 * u
-
-            func draw(_ text: String, font: UIFont, color: UIColor) {
-                let attributed = NSAttributedString(string: text, attributes: [
-                    .font: font,
-                    .foregroundColor: color,
-                ])
-                attributed.draw(at: CGPoint(x: textX, y: y))
-                y += attributed.size().height + leftLineGap
-            }
-
-            // 空港コード風の大見出し(地名の先頭3文字)
-            if options.showPlaceName, let code = Self.placeCode(from: options.placeName) {
-                draw(code,
-                     font: .systemFont(ofSize: codeSize, weight: .heavy),
-                     color: ink)
-            }
-            // コメント(見出しの直下)
-            if hasComment {
-                draw(options.comment,
-                     font: .systemFont(ofSize: 32 * u, weight: .bold),
-                     color: ink)
-            }
-            if options.showPlaceName && !options.placeName.isEmpty {
-                draw("📍 " + options.placeName,
-                     font: .systemFont(ofSize: placeSize, weight: .bold),
-                     color: ink)
-            }
-            // subtitle: 日時 + 座標をトグルで出し分け、両方 OFF なら行ごとスキップ
-            var subtitleParts: [String] = []
-            if options.showDateTime {
-                subtitleParts.append(Self.displayDateFormatter.string(from: options.date))
-            }
-            if options.showCoordinates, let coordinate = options.location?.coordinate {
-                subtitleParts.append(coordinate.displayString)
-            }
-            if !subtitleParts.isEmpty {
-                draw(subtitleParts.joined(separator: "   "),
-                     font: .monospacedSystemFont(ofSize: subtitleSize, weight: .regular),
-                     color: ink.withAlphaComponent(0.65))
-            }
-        }
-    }
-
     /// 地名の先頭要素(市区町村)から英字のみ抜き出し、先頭3文字を大文字化した
     /// 空港コード風の見出し(例: "Setagaya, Tokyo, Japan" → "SET")
     static func placeCode(from placeName: String) -> String? {
@@ -298,18 +189,6 @@ final class PhotoRenderer {
         let rect = CGRect(x: (width - cropW) / 2,
                           y: (height - cropH) / 2,
                           width: cropW, height: cropH)
-        guard let cropped = cgImage.cropping(to: rect) else { return image }
-        return UIImage(cgImage: cropped)
-    }
-
-    private func centerCropSquare(_ image: UIImage) -> UIImage {
-        guard let cgImage = image.cgImage else { return image }
-        let width = CGFloat(cgImage.width)
-        let height = CGFloat(cgImage.height)
-        let side = min(width, height)
-        let rect = CGRect(x: (width - side) / 2,
-                          y: (height - side) / 2,
-                          width: side, height: side)
         guard let cropped = cgImage.cropping(to: rect) else { return image }
         return UIImage(cgImage: cropped)
     }

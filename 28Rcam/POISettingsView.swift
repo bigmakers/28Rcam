@@ -7,12 +7,12 @@ struct POISettingsView: View {
     @Environment(\.dismiss) private var dismiss
 
     // 焼き込む情報トグル
-    @AppStorage("showPlaceName") private var showPlaceName = true
-    @AppStorage("showCoordinates") private var showCoordinates = true
-    @AppStorage("showDateTime") private var showDateTime = true
+    @AppStorage("showPlaceName") private var showPlaceName = false
+    @AppStorage("showCoordinates") private var showCoordinates = false
+    @AppStorage("showDateTime") private var showDateTime = false
 
     // 近くのスポット設定
-    @AppStorage("poiGenre") private var poiGenreRaw = POIGenre.food.rawValue
+    @AppStorage("poiGenre") private var poiGenreRaw = POIGenre.none.rawValue
     @AppStorage("poiCount") private var poiCount = 3
 
     // 色温度(ContentView と同一キーで自動同期)
@@ -21,7 +21,7 @@ struct POISettingsView: View {
     /// rawValue 文字列と POIGenre の橋渡し
     private var genreBinding: Binding<POIGenre> {
         Binding(
-            get: { POIGenre(rawValue: poiGenreRaw) ?? .food },
+            get: { POIGenre(rawValue: poiGenreRaw) ?? .none },
             set: { poiGenreRaw = $0.rawValue }
         )
     }
