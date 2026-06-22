@@ -195,7 +195,6 @@ struct ContentView: View {
 
             GeometryReader { geo in
                 infoLiveBlock(width: geo.size.width)
-                    .padding(16)
                     // 文字情報だけブロック中心まわりに回転(枠外に消えない)。被写体は無回転。
                     .rotationEffect(infoAngle)
                     .animation(.easeInOut(duration: 0.25), value: infoAngle)
@@ -209,27 +208,34 @@ struct ContentView: View {
     }
 
     /// 左上の焼き込み情報のライブ表示(テキスト + 地図 + コメント)。
+    /// width = プレビューの短辺。焼き込みと同じ u=width/1000 の比例サイズで組む。
     private func infoLiveBlock(width: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            liveOverlay
+        let u = width / 1000.0
+        let cSize = commentFontSize(u: u)
+        return VStack(alignment: .leading, spacing: 8 * u) {
+            liveOverlay(u: u)
             if mapEnabled, let mapImage {
                 Image(uiImage: mapImage)
                     .resizable()
                     .frame(width: width * 0.36, height: width * 0.36)
+                    .padding(.top, 4 * u)
             }
             // コメント(地図の下)。設定で選んだ雑誌風書体。
             if !commentText.isEmpty {
                 Text(commentText)
-                    .font(.system(size: commentFontSize,
+                    .font(.system(size: cSize,
                                   weight: commentFontStyle.swiftWeight,
                                   design: commentFontStyle.design))
-                    .tracking(commentFontSize * commentFontStyle.trackingRatio)
+                    .tracking(cSize * commentFontStyle.trackingRatio)
                     .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.55), radius: 3, y: 1)
+                    .shadow(color: .black.opacity(0.55), radius: 6 * u, y: 2 * u)
                     .fixedSize(horizontal: false, vertical: true)
                     .lineLimit(10)
+                    .padding(.top, 6 * u)
             }
         }
+        .padding(.leading, 44 * u)
+        .padding(.top, 44 * u)
     }
 
     /// カメラ映像 or 権限メッセージ。
@@ -264,36 +270,38 @@ struct ContentView: View {
             }
     }
 
-    /// 撮影結果に焼き込まれる内容のライブ表示
-    private var liveOverlay: some View {
-        VStack(alignment: .leading, spacing: 4) {
+    /// 撮影結果に焼き込まれる内容のライブ表示。焼き込み(PhotoRenderer)と同じ
+    /// 短辺基準の比例サイズ(u = 短辺/1000)で組み、出力と一致させる。
+    private func liveOverlay(u: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 8 * u) {
             if showPlaceName, let code = PhotoRenderer.placeCode(from: locationManager.placeName) {
                 Text(code)
-                    .font(.system(size: 34, weight: .heavy))
+                    .font(.system(size: 84 * u, weight: .heavy))
             }
             if showPlaceName, !locationManager.placeName.isEmpty {
                 Text("📍 \(locationManager.placeName)")
-                    .font(.system(size: 15, weight: .bold))
+                    .font(.system(size: 36 * u, weight: .bold))
             }
             if showCoordinates, let coordinate = locationManager.location?.coordinate {
                 Text(coordinate.displayString)
-                    .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                    .font(.system(size: 30 * u, weight: .semibold, design: .monospaced))
             }
             if showDateTime {
                 TimelineView(.periodic(from: .now, by: 60)) { context in
                     Text(PhotoRenderer.displayDateFormatter.string(from: context.date))
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.system(size: 30 * u, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.92))
                 }
             }
             // 近くのスポット(日時の下)
             ForEach(nearbyManager.places.map(\.display), id: \.self) { place in
                 Text("・\(place)")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 26 * u, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.9))
             }
         }
         .foregroundStyle(.white)
-        .shadow(color: .black.opacity(0.6), radius: 4, y: 1)
+        .shadow(color: .black.opacity(0.55), radius: 6 * u, y: 2 * u)
     }
 
     private func permissionMessage(_ text: String) -> some View {
@@ -395,12 +403,11 @@ struct ContentView: View {
         commentText = lines.joined(separator: "\n")
     }
 
-    /// ライブプレビューのコメント文字サイズ。行数が多いほど縮小(1行=20 〜 10行=11)。
-    /// 焼き込み側(PhotoRenderer)の縮小率と一致させて WYSIWYG を保つ。
-    private var commentFontSize: CGFloat {
+    /// コメント文字サイズ。焼き込みと同じ (44 - t*22)*u(行数で縮小)。
+    private func commentFontSize(u: CGFloat) -> CGFloat {
         let n = max(1, min(10, commentText.components(separatedBy: "\n").count))
         let t = CGFloat(n - 1) / 9.0
-        return 20 - t * 9
+        return (44 - t * 22) * u
     }
 
     /// レンズ行: 地図トグル / 固定スペック表示 + フロント切替ボタン / 設定ボタン
