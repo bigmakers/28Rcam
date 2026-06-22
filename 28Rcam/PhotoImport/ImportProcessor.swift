@@ -28,6 +28,7 @@ enum ImportProcessor {
         date: Date?,
         polaroid: Bool,
         intensity: Double,
+        coolness: Double = 0,
         mapZoom: Double,
         mapEnabled: Bool,
         comment: String,
@@ -58,6 +59,7 @@ enum ImportProcessor {
         let options = CaptureOptions(
             polaroid: polaroid,
             intensity: intensity,
+            coolness: coolness,
             location: location,
             placeName: placeName,
             date: resolvedDate,

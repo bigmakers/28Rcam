@@ -15,6 +15,9 @@ struct POISettingsView: View {
     @AppStorage("poiGenre") private var poiGenreRaw = POIGenre.food.rawValue
     @AppStorage("poiCount") private var poiCount = 3
 
+    // 色温度(ContentView と同一キーで自動同期)
+    @AppStorage("coolness") private var coolness = 0.35
+
     /// rawValue 文字列と POIGenre の橋渡し
     private var genreBinding: Binding<POIGenre> {
         Binding(
@@ -47,6 +50,24 @@ struct POISettingsView: View {
                     Text("撮影地点の近くのスポット名と距離が写真に焼き込まれます。ジャンル『なし』で無効になります。")
                         .font(.system(size: 13))
                         .foregroundStyle(.secondary)
+                }
+
+                Section("色味") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("色温度(寒色)")
+                            .font(.system(size: 14))
+                        HStack {
+                            Text("標準")
+                                .font(.system(size: 12))
+                                .foregroundStyle(.secondary)
+                            Slider(value: $coolness, in: 0...1)
+                                .tint(.cyan)
+                            Text("寒色")
+                                .font(.system(size: 12))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 4)
                 }
             }
             .navigationTitle("表示設定")

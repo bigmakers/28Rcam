@@ -12,6 +12,8 @@ struct ContentView: View {
     /// 地図表示オン/オフ(永続化)
     @AppStorage("mapEnabled") private var mapEnabled = true
     @State private var intensity = 0.8
+    /// 色温度(寒色強度)。0=標準, 1=最大寒色
+    @AppStorage("coolness") private var coolness = 0.35
     @State private var lastThumbnail: UIImage?
     @State private var isSaving = false
     @State private var flashOpacity = 0.0
@@ -301,6 +303,7 @@ struct ContentView: View {
         default:
             MetalPreviewView(camera: camera,
                              intensity: intensity,
+                             coolness: coolness,
                              squareCrop: squareCrop)
         }
     }
@@ -445,7 +448,7 @@ struct ContentView: View {
         .padding(.horizontal, 28)
     }
 
-    /// レンズ切替 + 地図トグルの水平選択行
+    /// レンズ行: 地図トグル / 固定スペック表示 + フロント切替ボタン / 設定ボタン
     private var lensRow: some View {
         HStack(spacing: 10) {
             // 地図オン/オフトグル(行の左端)
@@ -463,10 +466,26 @@ struct ContentView: View {
 
             Spacer(minLength: 0)
 
-            lensButton(.back1x, label: "1x")
-            lensButton(.back3x, label: "3x")
-            lensButton(.back5x, label: "5x")
-            lensButton(.front, systemImage: "arrow.triangle.2.circlepath.camera")
+            // 固定スペック表示(非タップ)
+            Text("28mm  f2.8")
+                .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                .foregroundStyle(.white.opacity(0.85))
+                .padding(.horizontal, 10)
+                .frame(height: 32)
+
+            // フロント/バック切替ボタン
+            Button {
+                Haptics.tick()
+                let next: CameraManager.Lens = camera.currentLens == .front ? .back : .front
+                camera.select(next)
+            } label: {
+                Image(systemName: "arrow.triangle.2.circlepath.camera")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(camera.currentLens == .front ? .yellow : .white.opacity(0.9))
+                    .frame(width: 44, height: 32)
+                    .background(camera.currentLens == .front ? Color.white.opacity(0.18) : Color.clear)
+                    .clipShape(Capsule())
+            }
 
             Spacer(minLength: 0)
 
@@ -484,32 +503,6 @@ struct ContentView: View {
             }
         }
         .padding(.horizontal, 28)
-    }
-
-    /// 小さいカプセル状のレンズ選択ボタン。選択中は白背景・黒文字。
-    @ViewBuilder
-    private func lensButton(_ lens: CameraManager.Lens,
-                            label: String? = nil,
-                            systemImage: String? = nil) -> some View {
-        let selected = camera.currentLens == lens
-        Button {
-            Haptics.tick()
-            camera.select(lens)
-        } label: {
-            Group {
-                if let systemImage {
-                    Image(systemName: systemImage)
-                        .font(.system(size: 15, weight: .semibold))
-                } else if let label {
-                    Text(label)
-                        .font(.system(size: 14, weight: .semibold))
-                }
-            }
-            .foregroundStyle(selected ? .black : .white.opacity(0.9))
-            .frame(width: 44, height: 32)
-            .background(selected ? Color.white : Color.white.opacity(0.18))
-            .clipShape(Capsule())
-        }
     }
 
     private var shutterButton: some View {
@@ -601,6 +594,7 @@ struct ContentView: View {
 
         let options = CaptureOptions(polaroid: polaroid,
                                      intensity: intensity,
+                                     coolness: coolness,
                                      location: locationManager.location,
                                      placeName: locationManager.placeName,
                                      date: Date(),
@@ -651,6 +645,7 @@ struct ContentView: View {
 
         let currentPolaroid = polaroid
         let currentIntensity = intensity
+        let currentCoolness = coolness
         let currentMapZoom = mapZoom
         let currentMapEnabled = mapEnabled
         let currentComment = commentText
@@ -667,6 +662,7 @@ struct ContentView: View {
                 date: date,
                 polaroid: currentPolaroid,
                 intensity: currentIntensity,
+                coolness: currentCoolness,
                 mapZoom: currentMapZoom,
                 mapEnabled: currentMapEnabled,
                 comment: currentComment,

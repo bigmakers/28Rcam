@@ -12,10 +12,13 @@ final class CameraManager: NSObject, ObservableObject {
 
     @Published var status: Status = .idle
 
-    /// レンズ種別(背面 1x / 3x / 5x / フロント)
-    enum Lens: String, CaseIterable { case back1x, back3x, back5x, front }
+    /// レンズ種別(背面28mm固定 / フロント)
+    enum Lens: String, CaseIterable { case back, front }
 
-    @Published private(set) var currentLens: Lens = .back1x
+    /// 背面28mm相当ズーム倍率。基準24mm → 28/24 ≈ 1.17
+    private let equiv28Zoom: CGFloat = 1.17
+
+    @Published private(set) var currentLens: Lens = .back
 
     let session = AVCaptureSession()
 
@@ -162,22 +165,9 @@ final class CameraManager: NSObject, ObservableObject {
     /// レンズに対応するデバイス・ズーム倍率・ミラーリング要否を返す。
     private func deviceConfig(for lens: Lens) -> (AVCaptureDevice, CGFloat, Bool)? {
         switch lens {
-        case .back1x:
+        case .back:
             guard let d = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else { return nil }
-            return (d, 1, false)
-        case .back3x:
-            if let tele = AVCaptureDevice.default(.builtInTelephotoCamera, for: .video, position: .back) {
-                return (tele, 1, false)
-            }
-            guard let wide = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else { return nil }
-            return (wide, 3, false)
-        case .back5x:
-            if let tele = AVCaptureDevice.default(.builtInTelephotoCamera, for: .video, position: .back) {
-                // iPhone 14 Pro の望遠は 3x のため、5x 相当には 5.0/3.0 倍する
-                return (tele, 5.0 / 3.0, false)
-            }
-            guard let wide = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else { return nil }
-            return (wide, 5, false)
+            return (d, equiv28Zoom, false)
         case .front:
             guard let d = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front) else { return nil }
             return (d, 1, true)

@@ -8,6 +8,7 @@ import UniformTypeIdentifiers
 struct CaptureOptions {
     var polaroid: Bool
     var intensity: Double
+    var coolness: Double = 0
     var location: CLLocation?
     var placeName: String
     var date: Date
@@ -44,7 +45,7 @@ final class PhotoRenderer {
             return nil
         }
 
-        ciImage = NoirFilmFilter.shared.apply(to: ciImage, intensity: options.intensity)
+        ciImage = NoirFilmFilter.shared.apply(to: ciImage, intensity: options.intensity, coolness: options.coolness)
         ciImage = ciImage.transformed(by: CGAffineTransform(
             translationX: -ciImage.extent.origin.x,
             y: -ciImage.extent.origin.y))
@@ -62,7 +63,7 @@ final class PhotoRenderer {
         guard let cgInput = image.cgImage else { return nil }
         var ciImage = CIImage(cgImage: cgInput)
 
-        ciImage = NoirFilmFilter.shared.apply(to: ciImage, intensity: options.intensity)
+        ciImage = NoirFilmFilter.shared.apply(to: ciImage, intensity: options.intensity, coolness: options.coolness)
         ciImage = ciImage.transformed(by: CGAffineTransform(
             translationX: -ciImage.extent.origin.x,
             y: -ciImage.extent.origin.y))
