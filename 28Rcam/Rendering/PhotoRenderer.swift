@@ -122,11 +122,14 @@ final class PhotoRenderer {
                      font: .systemFont(ofSize: 84 * u, weight: .heavy),
                      color: .white)
             }
-            // コメント(見出しの直下)
+            // コメント(見出しの直下)。改行ごとに 1 行ずつ描く(最大 10 行)。
             if !options.comment.isEmpty {
-                draw(options.comment,
-                     font: .systemFont(ofSize: 44 * u, weight: .heavy),
-                     color: .white)
+                let lines = options.comment.split(separator: "\n", omittingEmptySubsequences: false).prefix(10)
+                for line in lines {
+                    draw(String(line),
+                         font: .systemFont(ofSize: 44 * u, weight: .heavy),
+                         color: .white)
+                }
             }
             if options.showPlaceName && !options.placeName.isEmpty {
                 draw("📍 " + options.placeName,

@@ -220,6 +220,8 @@ struct ContentView: View {
             if !commentText.isEmpty {
                 Text(commentText)
                     .font(.system(size: 20, weight: .heavy))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(10)
             }
             if showPlaceName, !locationManager.placeName.isEmpty {
                 Text("📍 \(locationManager.placeName)")
@@ -304,12 +306,14 @@ struct ContentView: View {
 
     /// 写真に焼き込むコメント入力欄(ダーク調、入力時のみクリアボタン表示)
     private var commentField: some View {
-        HStack(spacing: 8) {
+        HStack(alignment: .top, spacing: 8) {
             TextField("", text: $commentText, prompt:
-                Text("コメント(写真に焼き込み)")
-                    .foregroundColor(.white.opacity(0.4)))
+                Text("コメント(改行で最大10行・写真に焼き込み)")
+                    .foregroundColor(.white.opacity(0.4)),
+                      axis: .vertical)
                 .foregroundStyle(.white)
-                .submitLabel(.done)
+                .lineLimit(1...10)
+                .onChange(of: commentText) { _ in capCommentLines() }
 
             if !commentText.isEmpty {
                 Button {
@@ -326,6 +330,14 @@ struct ContentView: View {
         .background(Color.white.opacity(0.08))
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .padding(.horizontal, 28)
+    }
+
+    /// コメントを最大 10 行に制限する。
+    private func capCommentLines() {
+        var lines = commentText.components(separatedBy: "\n")
+        guard lines.count > 10 else { return }
+        lines = Array(lines.prefix(10))
+        commentText = lines.joined(separator: "\n")
     }
 
     /// レンズ行: 地図トグル / 固定スペック表示 + フロント切替ボタン / 設定ボタン
