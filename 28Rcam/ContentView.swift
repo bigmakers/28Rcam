@@ -166,14 +166,14 @@ struct ContentView: View {
                             .resizable()
                             .frame(width: geo.size.width * 0.36,
                                    height: geo.size.width * 0.36)
-                            // 地図領域だけピンチを受ける
-                            .contentShape(Rectangle())
-                            .gesture(mapZoomGesture)
                     }
                 }
                 .padding(16)
             }
         }
+        // 地図表示中は写真全体のピンチで地図をズーム
+        .contentShape(Rectangle())
+        .gesture(mapZoomGesture)
     }
 
     /// カメラ映像 or 権限メッセージ。
@@ -196,6 +196,7 @@ struct ContentView: View {
     private var mapZoomGesture: some Gesture {
         MagnificationGesture()
             .onChanged { value in
+                guard mapEnabled else { return }   // 地図表示中のみ有効
                 let base = gestureBaseZoom ?? mapZoom
                 if gestureBaseZoom == nil { gestureBaseZoom = base }
                 mapZoom = min(max(base * value, 1), 8)
