@@ -162,7 +162,11 @@ final class PhotoRenderer {
                 let lines = options.comment.split(separator: "\n", omittingEmptySubsequences: false).prefix(10)
                 let n = max(1, lines.count)
                 let t = CGFloat(n - 1) / 9.0
-                let commentFont = UIFont.systemFont(ofSize: (44 - t * 22) * u, weight: .heavy)
+                // 雑誌風の明朝(セリフ)体。和文はヒラギノ明朝/欧文は New York 系。
+                let cSize = (44 - t * 22) * u
+                let baseFont = UIFont.systemFont(ofSize: cSize, weight: .semibold)
+                let commentFont = baseFont.fontDescriptor.withDesign(.serif)
+                    .map { UIFont(descriptor: $0, size: cSize) } ?? baseFont
                 for line in lines {
                     draw(String(line), font: commentFont, color: .white)
                 }

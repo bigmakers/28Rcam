@@ -171,10 +171,10 @@ struct ContentView: View {
                             .frame(width: geo.size.width * 0.36,
                                    height: geo.size.width * 0.36)
                     }
-                    // コメント(地図の下)
+                    // コメント(地図の下)。雑誌風の明朝(セリフ)体。
                     if !commentText.isEmpty {
                         Text(commentText)
-                            .font(.system(size: commentFontSize, weight: .heavy))
+                            .font(.system(size: commentFontSize, weight: .semibold, design: .serif))
                             .foregroundStyle(.white)
                             .shadow(color: .black.opacity(0.55), radius: 3, y: 1)
                             .fixedSize(horizontal: false, vertical: true)
