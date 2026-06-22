@@ -122,17 +122,6 @@ final class PhotoRenderer {
                      font: .systemFont(ofSize: 84 * u, weight: .heavy),
                      color: .white)
             }
-            // コメント(見出しの直下)。改行ごとに 1 行ずつ描く(最大 10 行)。
-            // 行数が多いほどフォントを縮小(1行=44u 〜 10行=22u)。
-            if !options.comment.isEmpty {
-                let lines = options.comment.split(separator: "\n", omittingEmptySubsequences: false).prefix(10)
-                let n = max(1, lines.count)
-                let t = CGFloat(n - 1) / 9.0
-                let commentFont = UIFont.systemFont(ofSize: (44 - t * 22) * u, weight: .heavy)
-                for line in lines {
-                    draw(String(line), font: commentFont, color: .white)
-                }
-            }
             if options.showPlaceName && !options.placeName.isEmpty {
                 draw("📍 " + options.placeName,
                      font: .systemFont(ofSize: 36 * u, weight: .bold),
@@ -160,8 +149,22 @@ final class PhotoRenderer {
             if options.mapEnabled, let coordinate = options.location?.coordinate {
                 let mapSide = size.width * 0.36
                 if let map = MapOutlineRenderer.image(for: coordinate, sidePx: mapSide, zoom: options.mapZoom) {
-                    map.draw(in: CGRect(x: pad, y: y + 12 * u,
-                                        width: mapSide, height: mapSide))
+                    let mapTop = y + 12 * u
+                    map.draw(in: CGRect(x: pad, y: mapTop, width: mapSide, height: mapSide))
+                    y = mapTop + mapSide   // コメントを地図の下に置く
+                }
+            }
+
+            // コメント(地図の下)。改行ごとに 1 行ずつ描く(最大 10 行)。
+            // 行数が多いほどフォントを縮小(1行=44u 〜 10行=22u)。
+            if !options.comment.isEmpty {
+                y += 14 * u
+                let lines = options.comment.split(separator: "\n", omittingEmptySubsequences: false).prefix(10)
+                let n = max(1, lines.count)
+                let t = CGFloat(n - 1) / 9.0
+                let commentFont = UIFont.systemFont(ofSize: (44 - t * 22) * u, weight: .heavy)
+                for line in lines {
+                    draw(String(line), font: commentFont, color: .white)
                 }
             }
         }

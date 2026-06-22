@@ -171,6 +171,15 @@ struct ContentView: View {
                             .frame(width: geo.size.width * 0.36,
                                    height: geo.size.width * 0.36)
                     }
+                    // コメント(地図の下)
+                    if !commentText.isEmpty {
+                        Text(commentText)
+                            .font(.system(size: commentFontSize, weight: .heavy))
+                            .foregroundStyle(.white)
+                            .shadow(color: .black.opacity(0.55), radius: 3, y: 1)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .lineLimit(10)
+                    }
                 }
                 .padding(16)
             }
@@ -220,12 +229,6 @@ struct ContentView: View {
             if showPlaceName, let code = PhotoRenderer.placeCode(from: locationManager.placeName) {
                 Text(code)
                     .font(.system(size: 34, weight: .heavy))
-            }
-            if !commentText.isEmpty {
-                Text(commentText)
-                    .font(.system(size: commentFontSize, weight: .heavy))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .lineLimit(10)
             }
             if showPlaceName, !locationManager.placeName.isEmpty {
                 Text("📍 \(locationManager.placeName)")
