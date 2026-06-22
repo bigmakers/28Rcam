@@ -219,7 +219,7 @@ struct ContentView: View {
             }
             if !commentText.isEmpty {
                 Text(commentText)
-                    .font(.system(size: 20, weight: .heavy))
+                    .font(.system(size: commentFontSize, weight: .heavy))
                     .fixedSize(horizontal: false, vertical: true)
                     .lineLimit(10)
             }
@@ -338,6 +338,14 @@ struct ContentView: View {
         guard lines.count > 10 else { return }
         lines = Array(lines.prefix(10))
         commentText = lines.joined(separator: "\n")
+    }
+
+    /// ライブプレビューのコメント文字サイズ。行数が多いほど縮小(1行=20 〜 10行=11)。
+    /// 焼き込み側(PhotoRenderer)の縮小率と一致させて WYSIWYG を保つ。
+    private var commentFontSize: CGFloat {
+        let n = max(1, min(10, commentText.components(separatedBy: "\n").count))
+        let t = CGFloat(n - 1) / 9.0
+        return 20 - t * 9
     }
 
     /// レンズ行: 地図トグル / 固定スペック表示 + フロント切替ボタン / 設定ボタン

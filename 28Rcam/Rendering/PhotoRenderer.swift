@@ -123,12 +123,14 @@ final class PhotoRenderer {
                      color: .white)
             }
             // コメント(見出しの直下)。改行ごとに 1 行ずつ描く(最大 10 行)。
+            // 行数が多いほどフォントを縮小(1行=44u 〜 10行=22u)。
             if !options.comment.isEmpty {
                 let lines = options.comment.split(separator: "\n", omittingEmptySubsequences: false).prefix(10)
+                let n = max(1, lines.count)
+                let t = CGFloat(n - 1) / 9.0
+                let commentFont = UIFont.systemFont(ofSize: (44 - t * 22) * u, weight: .heavy)
                 for line in lines {
-                    draw(String(line),
-                         font: .systemFont(ofSize: 44 * u, weight: .heavy),
-                         color: .white)
+                    draw(String(line), font: commentFont, color: .white)
                 }
             }
             if options.showPlaceName && !options.placeName.isEmpty {
