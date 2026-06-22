@@ -73,6 +73,23 @@ struct ContentView: View {
         default:                   return .degrees(0)
         }
     }
+    /// 回転の起点コーナー(焼き込みの s0 と一致させる)。
+    private var infoCorner: UnitPoint {
+        switch deviceOrientation {
+        case .landscapeLeft:       return .topTrailing    // 右上
+        case .landscapeRight:      return .bottomLeading  // 左下
+        case .portraitUpsideDown:  return .bottomTrailing // 右下
+        default:                   return .topLeading      // 左上
+        }
+    }
+    private var infoAlignment: Alignment {
+        switch deviceOrientation {
+        case .landscapeLeft:       return .topTrailing
+        case .landscapeRight:      return .bottomLeading
+        case .portraitUpsideDown:  return .bottomTrailing
+        default:                   return .topLeading
+        }
+    }
 
     /// 現在のジャンル(rawValue → enum)
     private var poiGenre: POIGenre { POIGenre(rawValue: poiGenreRaw) ?? .none }
@@ -208,9 +225,9 @@ struct ContentView: View {
                     }
                 }
                 .padding(16)
-                .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
-                // 情報ブロックだけ端末の向きに合わせて回転(画像中心まわり)
-                .rotationEffect(infoAngle)
+                // 起点コーナーへ寄せて、そのコーナーを軸に回転(枠外に出ないように)
+                .frame(width: geo.size.width, height: geo.size.height, alignment: infoAlignment)
+                .rotationEffect(infoAngle, anchor: infoCorner)
             }
         }
         // 地図表示中は写真全体のピンチで地図をズーム

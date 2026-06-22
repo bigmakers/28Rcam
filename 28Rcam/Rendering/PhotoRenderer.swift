@@ -99,14 +99,24 @@ final class PhotoRenderer {
         return renderer.image { rctx in
             image.draw(in: CGRect(origin: .zero, size: size))
 
-            // 情報ブロックだけ端末の向きに合わせて回転(画像中心まわり)。写真は無回転。
+            // 情報ブロックだけ端末の向きに合わせて回転(写真は無回転)。
+            // 回転後も情報が枠内に残るよう、向きごとに起点コーナーへ平行移動してから回転する。
+            // 起点コーナーに原点を置き、ローカル座標は常に「左上から下・右へ」伸びる。
             let cg = rctx.cgContext
             cg.saveGState()
-            if options.infoRotation != 0 {
-                cg.translateBy(x: size.width / 2, y: size.height / 2)
-                cg.rotate(by: options.infoRotation)
-                cg.translateBy(x: -size.width / 2, y: -size.height / 2)
+            let rot = options.infoRotation
+            let s0: CGPoint
+            if abs(rot - .pi / 2) < 0.01 {
+                s0 = CGPoint(x: size.width, y: 0)          // 右上
+            } else if abs(rot + .pi / 2) < 0.01 {
+                s0 = CGPoint(x: 0, y: size.height)         // 左下
+            } else if abs(abs(rot) - .pi) < 0.01 {
+                s0 = CGPoint(x: size.width, y: size.height) // 右下
+            } else {
+                s0 = .zero                                  // 左上(縦)
             }
+            cg.translateBy(x: s0.x, y: s0.y)
+            cg.rotate(by: rot)
 
             let u = size.width / 1000.0
             let pad = 44 * u
