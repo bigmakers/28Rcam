@@ -12,8 +12,8 @@ struct CaptureOptions {
     var coolness: Double = 0
     var monochrome: Bool = false
     var commentFont: CommentFont = .minchoEditorial
-    /// 焼き込み情報ブロックの回転(ラジアン)。端末の向きに合わせる。
-    var infoRotation: CGFloat = 0
+    /// 出力画像を端末の向きに合わせて回す量(時計回りの90°単位)。横持ち撮影で横向き出力に。
+    var quarterTurns: Int = 0
     var location: CLLocation?
     var placeName: String
     var date: Date
@@ -89,36 +89,20 @@ final class PhotoRenderer {
     // MARK: - 通常モード: 写真の左上に Passage 風のオーバーレイ
 
     private func composeOverlay(_ rawImage: UIImage, options: CaptureOptions) -> UIImage {
-        // 選択されたアスペクト比(幅:高さ)にセンタークロップする
-        let image = centerCrop(rawImage, aspectW: options.aspectW, aspectH: options.aspectH)
+        // 1) 縦の作業空間で選択アスペクト比にクロップ → 2) 端末の向きに合わせて画像ごと回転。
+        //    これで横持ち撮影は横向き出力になり、情報は最終画像の左上に普通に描けば消えない。
+        let cropped = centerCrop(rawImage, aspectW: options.aspectW, aspectH: options.aspectH)
+        let image = rotatedImage(cropped, quarterTurnsCW: options.quarterTurns)
         let size = image.size
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         let renderer = UIGraphicsImageRenderer(size: size, format: format)
 
-        return renderer.image { rctx in
+        return renderer.image { _ in
             image.draw(in: CGRect(origin: .zero, size: size))
 
-            // 情報ブロックだけ端末の向きに合わせて回転(写真は無回転)。
-            // 回転後も情報が枠内に残るよう、向きごとに起点コーナーへ平行移動してから回転する。
-            // 起点コーナーに原点を置き、ローカル座標は常に「左上から下・右へ」伸びる。
-            let cg = rctx.cgContext
-            cg.saveGState()
-            let rot = options.infoRotation
-            let s0: CGPoint
-            if abs(rot - .pi / 2) < 0.01 {
-                s0 = CGPoint(x: size.width, y: 0)          // 右上
-            } else if abs(rot + .pi / 2) < 0.01 {
-                s0 = CGPoint(x: 0, y: size.height)         // 左下
-            } else if abs(abs(rot) - .pi) < 0.01 {
-                s0 = CGPoint(x: size.width, y: size.height) // 右下
-            } else {
-                s0 = .zero                                  // 左上(縦)
-            }
-            cg.translateBy(x: s0.x, y: s0.y)
-            cg.rotate(by: rot)
-
-            let u = size.width / 1000.0
+            // 情報サイズは短辺基準にして向きに依らず一定にする
+            let u = min(size.width, size.height) / 1000.0
             let pad = 44 * u
             var y = pad
 
@@ -169,7 +153,7 @@ final class PhotoRenderer {
 
             // 左上情報の下に国境アウトライン地図を焼き込む(オフ時はスキップ)
             if options.mapEnabled, let coordinate = options.location?.coordinate {
-                let mapSide = size.width * 0.36
+                let mapSide = min(size.width, size.height) * 0.36
                 if let map = MapOutlineRenderer.image(for: coordinate, sidePx: mapSide, zoom: options.mapZoom) {
                     let mapTop = y + 12 * u
                     map.draw(in: CGRect(x: pad, y: mapTop, width: mapSide, height: mapSide))
@@ -201,7 +185,23 @@ final class PhotoRenderer {
                     y += a.size().height + 8 * u
                 }
             }
-            cg.restoreGState()
+        }
+    }
+
+    /// 画像を時計回りに 90°×k 回転した UIImage を返す(向き補正用)。
+    private func rotatedImage(_ image: UIImage, quarterTurnsCW k: Int) -> UIImage {
+        let turns = ((k % 4) + 4) % 4
+        guard turns != 0 else { return image }
+        let swap = (turns % 2 == 1)
+        let newSize = swap ? CGSize(width: image.size.height, height: image.size.width) : image.size
+        let fmt = UIGraphicsImageRendererFormat()
+        fmt.scale = image.scale
+        return UIGraphicsImageRenderer(size: newSize, format: fmt).image { ctx in
+            let cg = ctx.cgContext
+            cg.translateBy(x: newSize.width / 2, y: newSize.height / 2)
+            cg.rotate(by: CGFloat(turns) * .pi / 2)
+            cg.translateBy(x: -image.size.width / 2, y: -image.size.height / 2)
+            image.draw(at: .zero)
         }
     }
 

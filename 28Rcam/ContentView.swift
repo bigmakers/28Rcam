@@ -64,30 +64,13 @@ struct ContentView: View {
 
     /// 端末の向き(情報ブロックの回転に使う。写真自体は無回転)。
     @State private var deviceOrientation: UIDeviceOrientation = .portrait
-    /// 情報ブロックの回転角(端末の向きに合わせる)。
-    private var infoAngle: Angle {
+    /// 出力画像を端末の向きに合わせて回す量(時計回りの90°単位)。横持ち撮影で横向き出力に。
+    private var captureQuarterTurns: Int {
         switch deviceOrientation {
-        case .landscapeLeft:       return .degrees(90)
-        case .landscapeRight:      return .degrees(-90)
-        case .portraitUpsideDown:  return .degrees(180)
-        default:                   return .degrees(0)
-        }
-    }
-    /// 回転の起点コーナー(焼き込みの s0 と一致させる)。
-    private var infoCorner: UnitPoint {
-        switch deviceOrientation {
-        case .landscapeLeft:       return .topTrailing    // 右上
-        case .landscapeRight:      return .bottomLeading  // 左下
-        case .portraitUpsideDown:  return .bottomTrailing // 右下
-        default:                   return .topLeading      // 左上
-        }
-    }
-    private var infoAlignment: Alignment {
-        switch deviceOrientation {
-        case .landscapeLeft:       return .topTrailing
-        case .landscapeRight:      return .bottomLeading
-        case .portraitUpsideDown:  return .bottomTrailing
-        default:                   return .topLeading
+        case .landscapeLeft:       return 3
+        case .landscapeRight:      return 1
+        case .portraitUpsideDown:  return 2
+        default:                   return 0
         }
     }
 
@@ -225,9 +208,6 @@ struct ContentView: View {
                     }
                 }
                 .padding(16)
-                // 起点コーナーへ寄せて、そのコーナーを軸に回転(枠外に出ないように)
-                .frame(width: geo.size.width, height: geo.size.height, alignment: infoAlignment)
-                .rotationEffect(infoAngle, anchor: infoCorner)
             }
         }
         // 地図表示中は写真全体のピンチで地図をズーム
@@ -560,7 +540,7 @@ struct ContentView: View {
             coolness: coolness,
             monochrome: monochrome,
             commentFont: commentFontStyle,
-            infoRotation: CGFloat(infoAngle.radians),
+            quarterTurns: captureQuarterTurns,
             location: locationManager.location,
             placeName: locationManager.placeName,
             date: Date(),
