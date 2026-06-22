@@ -12,6 +12,8 @@ struct CaptureOptions {
     var coolness: Double = 0
     var monochrome: Bool = false
     var commentFont: CommentFont = .minchoEditorial
+    /// 焼き込み情報ブロックの回転(ラジアン)。端末の向きに合わせる。
+    var infoRotation: CGFloat = 0
     var location: CLLocation?
     var placeName: String
     var date: Date
@@ -94,8 +96,17 @@ final class PhotoRenderer {
         format.scale = 1
         let renderer = UIGraphicsImageRenderer(size: size, format: format)
 
-        return renderer.image { _ in
+        return renderer.image { rctx in
             image.draw(in: CGRect(origin: .zero, size: size))
+
+            // 情報ブロックだけ端末の向きに合わせて回転(画像中心まわり)。写真は無回転。
+            let cg = rctx.cgContext
+            cg.saveGState()
+            if options.infoRotation != 0 {
+                cg.translateBy(x: size.width / 2, y: size.height / 2)
+                cg.rotate(by: options.infoRotation)
+                cg.translateBy(x: -size.width / 2, y: -size.height / 2)
+            }
 
             let u = size.width / 1000.0
             let pad = 44 * u
@@ -180,6 +191,7 @@ final class PhotoRenderer {
                     y += a.size().height + 8 * u
                 }
             }
+            cg.restoreGState()
         }
     }
 

@@ -62,6 +62,18 @@ struct ContentView: View {
     @AppStorage("commentFont") private var commentFontRaw = CommentFont.minchoEditorial.rawValue
     private var commentFontStyle: CommentFont { CommentFont.resolve(commentFontRaw) }
 
+    /// 端末の向き(情報ブロックの回転に使う。写真自体は無回転)。
+    @State private var deviceOrientation: UIDeviceOrientation = .portrait
+    /// 情報ブロックの回転角(端末の向きに合わせる)。
+    private var infoAngle: Angle {
+        switch deviceOrientation {
+        case .landscapeLeft:       return .degrees(90)
+        case .landscapeRight:      return .degrees(-90)
+        case .portraitUpsideDown:  return .degrees(180)
+        default:                   return .degrees(0)
+        }
+    }
+
     /// 現在のジャンル(rawValue → enum)
     private var poiGenre: POIGenre { POIGenre(rawValue: poiGenreRaw) ?? .none }
 
@@ -102,12 +114,20 @@ struct ContentView: View {
         .onAppear {
             camera.start()
             locationManager.start()
+            UIDevice.current.beginGeneratingDeviceOrientationNotifications()
             // 国境データを先読み
             Task.detached { CountryShapes.shared.loadIfNeeded() }
             // 初回起動時にヘルプを自動表示
             if !hasSeenHelp {
                 hasSeenHelp = true
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { showHelp = true }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in
+            let o = UIDevice.current.orientation
+            // faceUp/faceDown/unknown は無視して直前の有効な向きを保持
+            if o == .portrait || o == .portraitUpsideDown || o == .landscapeLeft || o == .landscapeRight {
+                withAnimation(.easeInOut(duration: 0.25)) { deviceOrientation = o }
             }
         }
         .sheet(isPresented: $showHelp) { HelpView() }
@@ -188,6 +208,9 @@ struct ContentView: View {
                     }
                 }
                 .padding(16)
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+                // 情報ブロックだけ端末の向きに合わせて回転(画像中心まわり)
+                .rotationEffect(infoAngle)
             }
         }
         // 地図表示中は写真全体のピンチで地図をズーム
@@ -520,6 +543,7 @@ struct ContentView: View {
             coolness: coolness,
             monochrome: monochrome,
             commentFont: commentFontStyle,
+            infoRotation: CGFloat(infoAngle.radians),
             location: locationManager.location,
             placeName: locationManager.placeName,
             date: Date(),
