@@ -2,7 +2,7 @@
 .DS_Store
 
 # XcodeGen 生成物(project.yml がソース)
-MapCam.xcodeproj/
+28Rcam.xcodeproj/
 
 # ビルド成果物
 /build/
